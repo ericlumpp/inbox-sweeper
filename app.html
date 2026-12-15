@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inbox Sweep</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">✉</span> Inbox Sweep</div>
+  <nav>
+    <button class="tab active" data-tab="senders">Senders</button>
+    <button class="tab" data-tab="rules">Auto-delete rules</button>
+  </nav>
+  <div id="who"></div>
+</header>
+
+<main>
+  <section id="signin" class="card center">
+    <h1>Clean up your Gmail</h1>
+    <p>Find who's filling your inbox, trash it in bulk, unsubscribe, and block them for good.</p>
+    <button id="signinBtn" class="btn primary big">Sign in with Google</button>
+    <p class="muted small">Nothing leaves your browser. Mail is only ever moved to Trash (recoverable for 30 days).</p>
+  </section>
+
+  <section id="senders" class="panel hidden">
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Filter senders…">
+      <select id="scope">
+        <option value="in:inbox">Inbox</option>
+        <option value="category:promotions">Promotions tab</option>
+        <option value="category:updates">Updates tab</option>
+        <option value="category:social">Social tab</option>
+        <option value="">All mail</option>
+      </select>
+      <select id="limit">
+        <option value="300">Scan 300</option>
+        <option value="1000" selected>Scan 1,000</option>
+        <option value="3000">Scan 3,000</option>
+        <option value="10000">Scan 10,000</option>
+      </select>
+      <button id="scanBtn" class="btn primary">Scan</button>
+    </div>
+    <div id="progress" class="muted small"></div>
+    <div id="list"></div>
+  </section>
+
+  <section id="rules" class="panel hidden">
+    <div class="card">
+      <h2>New auto-delete rule</h2>
+      <p class="muted small">Matching mail goes straight to Trash and skips your inbox. Fill in one or both.</p>
+      <div class="form">
+        <label>From (email or @domain)<input id="rFrom" placeholder="promo@store.com or @store.com"></label>
+        <label>Subject contains<input id="rSubject" placeholder="flash sale"></label>
+        <label class="check"><input id="rExisting" type="checkbox" checked> Also trash matching mail already in Gmail</label>
+        <button id="addRule" class="btn primary">Create rule</button>
+      </div>
+    </div>
+    <h2>Your rules</h2>
+    <div id="ruleList"></div>
+  </section>
+</main>
+
+<div id="toast"></div>
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
