@@ -3,7 +3,7 @@
 A personal Chrome extension for cleaning up Gmail:
 
 - **Dashboard**: scan your mail, see who sends the most, and trash a sender's mail in bulk.
-- **Unsubscribe** links when the sender provides one.
+- **Unsubscribe**: sends a one-click unsubscribe request when the sender supports it (RFC 8058, e.g. LinkedIn), otherwise opens the sender's unsubscribe link.
 - **Auto-delete rules**: create (and remove) real Gmail filters that send mail from a sender, a domain or a subject keyword straight to Trash.
 - **In Gmail**: a 🧹 Sweep button lets you tick emails (or open one) and block those senders on the spot.
 
@@ -43,6 +43,10 @@ New clients can take a few minutes (occasionally longer) before Google accepts t
 - Gmail's page markup is undocumented. If the Sweep button stops detecting selected emails after a Gmail redesign, fix `detect()` in `content.js`.
 - With an External app in Testing mode, Google signs you out every 7 days.
 - Not affiliated with Google or any commercial inbox-cleaning service.
+
+## Development
+
+`node smoke-test.js` runs a Chrome-free check of the safety rules in `sweep()` (own address, free-mail domains and empty queries are never touched). Mail is trashed or blocked in exactly one place, `sweep()` in `api.js`, which both the dashboard and the in-Gmail button call.
 
 ## License
 

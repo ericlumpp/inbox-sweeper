@@ -38,11 +38,15 @@ async function scan() {
       while (i < ids.length) {
         const { id } = ids[i++];
         try {
-          const m = await api(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe`);
+          const m = await api(`/messages/${id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=List-Unsubscribe&metadataHeaders=List-Unsubscribe-Post`);
           const h = n => m.payload.headers.find(x => x.name.toLowerCase() === n)?.value;
           const { addr, name } = parseFrom(h('from'));
           const g = groups.get(addr) || { addr, name, count: 0, subject: h('subject') || '(no subject)', unsub: '' };
-          g.count++; g.unsub ||= parseUnsub(h('list-unsubscribe'));
+          g.count++;
+          if (!g.unsub) { // RFC 8058 one-click senders (LinkedIn etc.) expect a POST, not a page visit
+            g.unsub = parseUnsub(h('list-unsubscribe'));
+            g.oneClick = /one-click/i.test(h('list-unsubscribe-post') || '') && g.unsub.startsWith('https:');
+          }
           groups.set(addr, g);
         } catch (e) { console.warn(id, e); }
         await sleep(100); // stay under Gmail's per-minute quota
@@ -65,7 +69,8 @@ function render() {
       <div class="info"><div class="name">${esc(g.name)}</div><div class="sub">${esc(g.addr)} · ${esc(g.subject)}</div></div>
       <div class="count">${g.count}</div>
       <div class="acts">
-        ${g.unsub ? `<a class="btn" target="_blank" rel="noopener" href="${esc(g.unsub)}">Unsubscribe</a>` : ''}
+        ${!g.unsub ? '' : g.oneClick ? '<button class="btn" data-act="unsub">Unsubscribe</button>'
+          : `<a class="btn" target="_blank" rel="noopener" href="${esc(g.unsub)}">Unsubscribe</a>`}
         <button class="btn danger" data-act="trash">Trash all</button>
         <button class="btn danger" data-act="block">Trash + block</button>
       </div>
@@ -76,14 +81,21 @@ function render() {
 $('#list').addEventListener('click', async e => {
   const b = e.target.closest('button[data-act]'); if (!b) return;
   const row = b.closest('.row'), addr = row.dataset.addr, block = b.dataset.act === 'block';
+  if (b.dataset.act === 'unsub') { // no cookies, response is opaque: we can send it but not verify it
+    const g = groups.get(addr);
+    fetch(g.unsub, { method: 'POST', mode: 'no-cors', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' })
+      .then(() => toast(`Unsubscribe request sent to ${g.name}. It can take a few days; use Trash + block if mail keeps coming.`),
+        err => toast('Unsubscribe failed: ' + err.message));
+    return;
+  }
   if (!confirm(`Move ALL email from ${addr} to Trash${block ? ' and auto-delete anything new they send' : ''}?\n\nTrash is recoverable for 30 days.`)) return;
   row.querySelectorAll('button').forEach(x => x.disabled = true);
   try {
-    const n = await trashQuery(`from:${addr}`);
-    if (block) await createFilter({ from: addr });
-    groups.delete(addr); render();
-    toast(`Trashed ${n} emails from ${addr}${block ? ' · rule created' : ''}`);
-  } catch (err) { toast('Failed: ' + err.message); row.querySelectorAll('button').forEach(x => x.disabled = false); }
+    const r = await sweep({ froms: [addr], trash: true, block });
+    if (r.skipped.length) toast(`Skipped ${addr}: that's your own address.`);
+    else { groups.delete(addr); render(); toast(`Trashed ${r.trashed} emails from ${addr}${block ? ' · rule created' : ''}`); }
+  } catch (err) { toast('Failed: ' + err.message); }
+  row.querySelectorAll('button').forEach(x => x.disabled = false);
 });
 
 // ---------- rules ----------
@@ -91,8 +103,8 @@ async function loadRules() {
   try {
     const { filter = [] } = await api('/settings/filters');
     $('#ruleList').innerHTML = filter.map(f => {
-      const c = f.criteria || {}, a = f.action || {};
-      const desc = [c.from && `From: ${c.from}`, c.subject && `Subject: ${c.subject}`, c.query && `Matches: ${c.query}`, c.to && `To: ${c.to}`].filter(Boolean).join(' · ') || 'Custom rule';
+      const a = f.action || {};
+      const desc = Object.entries(f.criteria || {}).map(([k, v]) => `${k}: ${v}`).join(' · ') || 'Custom rule';
       const trash = (a.addLabelIds || []).includes('TRASH');
       return `<div class="row" data-id="${esc(f.id)}"><div class="info"><div class="name">${trash ? '<span class="tag">AUTO-DELETE</span>' : ''}${esc(desc)}</div></div><button class="btn danger" data-del>Remove</button></div>`;
     }).join('') || '<p class="muted">No rules yet.</p>';
@@ -100,15 +112,14 @@ async function loadRules() {
 }
 
 $('#addRule').onclick = async () => {
-  const from = $('#rFrom').value.trim(), subject = $('#rSubject').value.trim();
+  const from = $('#rFrom').value.trim(), subject = $('#rSubject').value.trim(), trash = $('#rExisting').checked;
   if (!from && !subject) return toast('Add a sender or a subject.');
-  const criteria = {}; if (from) criteria.from = from; if (subject) criteria.subject = subject;
+  if (trash && !confirm('Also move all matching mail already in Gmail to Trash?\n\nTrash is recoverable for 30 days.')) return;
   try {
-    await createFilter(criteria);
-    let n = 0;
-    if ($('#rExisting').checked) n = await trashQuery([from && `from:(${from})`, subject && `subject:("${subject.replace(/"/g, '')}")`].filter(Boolean).join(' '));
+    const r = await sweep({ froms: from ? [from] : [], subject, trash, block: true });
+    if (r.skipped.length) return toast(`Refused: ${r.skipped[0]} is your own address or a free-mail domain.`);
     $('#rFrom').value = $('#rSubject').value = '';
-    toast(`Rule created${n ? ` · trashed ${n} existing emails` : ''}`); loadRules();
+    toast((r.blocked ? 'Rule created' : 'Rule already exists') + (r.trashed ? ` · trashed ${r.trashed} existing emails` : '')); loadRules();
   } catch (e) { toast('Failed: ' + e.message); }
 };
 

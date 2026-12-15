@@ -14,5 +14,5 @@
 .isw-btn:hover{background:#f3f4fa}
 .isw-red{background:#e5484d;border-color:#e5484d;color:#fff}.isw-red:hover{background:#cc3a3f}
 .isw-btn:disabled{opacity:.5;cursor:wait}
-.isw-link{border:0;background:none;color:#5b5bf0;cursor:pointer;font:inherit;text-decoration:underline}
 .isw-status{color:#2f9e6b;font-size:12px;min-height:16px}
+.isw-link{border:0;background:none;color:#5b5bf0;cursor:pointer;font:inherit;text-decoration:underline}
