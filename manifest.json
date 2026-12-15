@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Inbox Sweep",
-  "version": "1.1",
+  "version": "1.2.2",
   "description": "See who fills your Gmail, trash it in bulk, unsubscribe, and auto-delete future mail.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtq+u+f7sstAMhM58MAs0q4N4DEtKTUetnHk2uON+dwvZo8h/Bx1fIkJFvjB79OJYHaLmE8Qn1r2ON1O4Kr21lUcpwWclK82Qf0Pwl1fpHGn3AJYl5N4UyL0dPrN9tTkY8iBVIHzbr/45qCZmLdRdMi6IRVzrqlydMJqeA5mqIPiqQLt5jvE9pWVLdR4opTdae0H5FG0HWuFRR+7wr2qTSSd2R7G0LLCpiEpX1RVVXGziMT6TXQiHCdmGqAELb2+wZo7+uqFccGYX3cxPylKqQ25OiswpKO9UMy0Di+JJlxQRF4uF5f0/hpceepWTglZsWq3D7IdJG8o9SdULg7E1GQIDAQAB",
   "action": {
@@ -14,8 +14,7 @@
     "identity"
   ],
   "host_permissions": [
-    "https://gmail.googleapis.com/*",
-    "https://mail.google.com/*"
+    "https://gmail.googleapis.com/*"
   ],
   "oauth2": {
     "client_id": "YOUR_CLIENT_ID.apps.googleusercontent.com",

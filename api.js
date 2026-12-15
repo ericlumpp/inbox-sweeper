@@ -3,17 +3,13 @@ const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let token;
 
-const getToken = interactive => new Promise((res, rej) =>
-  chrome.identity.getAuthToken({ interactive }, t => {
-    const tok = typeof t === 'string' ? t : t?.token;
-    chrome.runtime.lastError || !tok ? rej(new Error(chrome.runtime.lastError?.message || 'No token')) : res(tok);
-  }));
+const getToken = async interactive => { const r = await chrome.identity.getAuthToken({ interactive }); return r.token ?? r; };
 
 async function api(path, opt = {}) {
   for (let i = 0; i < 6; i++) {
     const r = await fetch(API + path, { ...opt, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' } });
     if (r.status === 401) {
-      await new Promise(res => chrome.identity.removeCachedAuthToken({ token }, res));
+      await chrome.identity.removeCachedAuthToken({ token });
       token = await getToken(true); continue;
     }
     if (r.status === 429 || r.status === 403) {
@@ -39,3 +35,28 @@ async function trashQuery(q) {
 }
 
 const createFilter = criteria => api('/settings/filters', { method: 'POST', body: JSON.stringify({ criteria, action: { addLabelIds: ['TRASH'], removeLabelIds: ['INBOX'] } }) });
+
+const query = (from, subject) => [from && `from:(${from})`, subject && `subject:("${subject.replace(/"/g, '')}")`].filter(Boolean).join(' ');
+
+// Never allow "block a whole domain" on these (or on your own domain).
+const FREE = ['gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'yahoo.com', 'icloud.com', 'aol.com', 'proton.me', 'protonmail.com'];
+
+// The ONE place mail gets trashed or blocked, used by the dashboard and the Gmail button alike.
+// froms: sender addresses (or '@domain'); empty + subject = subject-only rule.
+async function sweep({ froms, subject = '', trash, block, domain }) {
+  if (!froms.length && !subject) throw new Error('Nothing to match.'); // an empty query would match ALL mail
+  token = await getToken(true);
+  const me = (await api('/profile')).emailAddress.toLowerCase(), myDomain = me.split('@')[1];
+  let trashed = 0, blocked = 0; const skipped = [];
+  for (const addr of froms.length ? froms : ['']) {
+    const from = domain ? '@' + addr.split('@')[1] : addr;
+    const wide = from.startsWith('@') ? from.slice(1).toLowerCase() : '';
+    if (addr.toLowerCase() === me || [myDomain, ...FREE].includes(wide)) { skipped.push(addr); continue; }
+    if (trash) trashed += await trashQuery(query(from, subject));
+    if (block) {
+      try { await createFilter({ ...(from && { from }), ...(subject && { subject }) }); blocked++; }
+      catch (e) { if (!/already exists/i.test(e.message)) throw e; }
+    }
+  }
+  return { trashed, blocked, skipped };
+}
